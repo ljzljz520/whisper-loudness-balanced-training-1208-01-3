@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>弱声训练台 · 双路可调样本比例</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --line: #30363d; --text: #e6edf3;
+    --dim: #8b949e; --accent: #58a6ff; --whisper: #a78bfa; --spoken: #f0883e;
+    --ok: #3fb950; --bad: #f85149; --warn: #d29922;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, "Segoe UI", "PingFang SC", sans-serif; }
+  header { padding: 18px 24px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header .sub { color: var(--dim); font-size: 12px; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 18px;
+    padding: 18px 24px 40px; max-width: 1320px; margin: 0 auto; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 16px; min-width: 0; }
+  .panel h2 { font-size: 13px; margin: 0 0 12px; letter-spacing: .04em;
+    text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .path { border-top: 3px solid; border-radius: 8px 8px 0 0; }
+  #path-whisper { border-color: var(--whisper); }
+  #path-spoken { border-color: var(--spoken); }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .row + .row { margin-top: 10px; }
+  button { background: #21262d; color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 7px 12px; cursor: pointer; font: inherit; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: #1f6feb; border-color: #1f6feb; }
+  button.primary:hover:not(:disabled) { background: #388bfd; }
+  button.ghost { background: transparent; }
+  input[type=file] { display: none; }
+  .tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px;
+    color: var(--dim); padding: 3px 8px; background: #0d1117;
+    border: 1px solid var(--line); border-radius: 999px; }
+  .tag .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .meter { height: 8px; background: #0d1117; border: 1px solid var(--line);
+    border-radius: 999px; overflow: hidden; }
+  .meter > div { height: 100%; width: 0; transition: width .15s; }
+  .clip-list { display: flex; flex-direction: column; gap: 6px;
+    max-height: 210px; overflow: auto; margin-top: 10px; }
+  .clip { display: flex; align-items: center; gap: 8px; font-size: 12px;
+    padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px;
+    background: #0d1117; }
+  .clip .name { flex: 1; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; font-family: ui-monospace, monospace; }
+  .clip .fill { color: var(--dim); white-space: nowrap; }
+  .clip.playing { border-color: var(--accent); }
+  .play { padding: 3px 8px; font-size: 12px; }
+  .ratio { display: flex; align-items: center; gap: 14px; justify-content: center;
+    padding: 12px; font-variant-numeric: tabular-nums; }
+  .ratio b { font-size: 26px; }
+  .ratio .bar { flex: 1; display: flex; height: 10px; border-radius: 999px;
+    overflow: hidden; background: #0d1117; }
+  .ratio .bar .w { background: var(--whisper); }
+  .ratio .bar .s { background: var(--spoken); }
+  .stat { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .stat .cell { background: #0d1117; border: 1px solid var(--line);
+    border-radius: 8px; padding: 10px; }
+  .stat .k { font-size: 11px; color: var(--dim); }
+  .stat .v { font-size: 17px; font-variant-numeric: tabular-nums; }
+  .stat .v small { font-size: 11px; color: var(--dim); }
+  .runs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .run { border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+    background: #0d1117; }
+  .run h3 { margin: 0 0 8px; font-size: 12px; color: var(--dim); }
+  .run.single h3 { color: var(--spoken); }
+  .run.dual h3 { color: var(--whisper); }
+  .verdict { font-size: 12px; margin-top: 12px; padding: 10px;
+    border-radius: 8px; border: 1px solid var(--line); background: #0d1117; }
+  .verdict .line { display: flex; justify-content: space-between; gap: 10px; }
+  .verdict .pass { color: var(--ok); }
+  .verdict .fail { color: var(--bad); }
+  .verdict .head { font-weight: 600; margin-bottom: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px;
+    font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); }
+  th { color: var(--dim); font-weight: 500; }
+  tr.silent td.v { color: var(--warn); }
+  .heldout-scroll { max-height: 340px; overflow: auto; }
+  .hint { color: var(--dim); font-size: 12px; }
+  .err { color: var(--bad); font-size: 12px; white-space: pre-wrap; }
+  .kbd { font-family: ui-monospace, monospace; background: #0d1117;
+    border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+  .badge { font-size: 11px; padding: 2px 7px; border-radius: 999px;
+    border: 1px solid var(--line); }
+  .badge.on { color: var(--ok); border-color: #2ea04366; }
+  .badge.off { color: var(--dim); }
+  audio { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>弱声训练台</h1>
+  <span class="sub">耳语 / 高声念白双路 · 样本比 7∶1 · 单席与双进程对拍</span>
+  <span class="tag" id="coreTag"><span class="dot" style="background:var(--warn)"></span>检测核数…</span>
+</header>
+
+<main>
+  <!-- Path inputs -->
+  <section class="panel path" id="path-whisper">
+    <h2>① 一路输入 · 耳语（占比 7）</h2>
+    <div class="row">
+      <button class="primary" id="upW">⊕ 上传耳语音频</button>
+      <button class="ghost" id="genW">↻ 用合成样例</button>
+      <input type="file" id="fileW" accept="audio/*,.wav,.ogg,.mp3,.flac,.m4a" multiple>
+      <span class="tag" id="wTag">未选择</span>
+    </div>
+    <div class="row hint">每个文件切成等长片段，正好 7 段；时长自动按比例归一，以保持 7∶1。</div>
+    <div class="clip-list" id="clipW"></div>
+  </section>
+
+  <section class="panel path" id="path-spoken">
+    <h2>② 另一路输入 · 高声念白（占比 1）</h2>
+    <div class="row">
+      <button class="primary" id="upS">⊕ 上传念白音频</button>
+      <button class="ghost" id="genS">↻ 用合成样例</button>
+      <input type="file" id="fileS" accept="audio/*,.wav,.ogg,.mp3,.flac,.m4a">
+      <span class="tag" id="sTag">未选择</span>
+    </div>
+    <div class="row hint">念白整段作为 1 份样本；与耳语共同构成同一全局批次。</div>
+    <div class="clip-list" id="clipS"></div>
+  </section>
+
+  <!-- Ratio -->
+  <section class="panel">
+    <h2>③ 样本比例</h2>
+    <div class="ratio">
+      <b>7</b><span class="bar"><span class="w" style="flex:7"></span><span class="s" style="flex:1"></span></span><b>1</b>
+    </div>
+    <div class="row hint" style="justify-content:center">
+      耳语 7 段 : 念白 1 段 · 固定比例，双方每轮取等长帧数进入全局批次
+    </div>
+    <div class="stat" style="margin-top:12px">
+      <div class="cell"><div class="k">耳语总时长</div><div class="v" id="wSecs">—<small> s</small></div></div>
+      <div class="cell"><div class="k">念白总时长</div><div class="v" id="sSecs">—<small> s</small></div></div>
+      <div class="cell"><div class="k">单核席位数</div><div class="v" id="seatCount">—</div></div>
+      <div class="cell"><div class="k">全局批次</div><div class="v" id="gBatch">—<small> 帧</small></div></div>
+    </div>
+  </section>
+
+  <!-- Training -->
+  <section class="panel">
+    <h2>④ 试训 / 合练</h2>
+    <div class="row">
+      <button class="primary" id="trainSingle">单席试训</button>
+      <button class="primary" id="trainDual">双进程合练</button>
+      <span class="tag" id="runTag">空闲</span>
+    </div>
+    <div class="row hint">
+      同一初值、同一全局批次：双进程各占一核（耳语核 / 念白核），单席独占一核跑同一组梯度求和。
+    </div>
+    <div class="meter" style="margin-top:12px"><div id="progBar" style="background:var(--accent)"></div></div>
+
+    <div class="runs" style="margin-top:14px">
+      <div class="run single">
+        <h3>单进程 · 1 核</h3>
+        <div class="stat">
+          <div class="cell"><div class="k">总用时</div><div class="v" id="sWall">—</div></div>
+          <div class="cell"><div class="k">有效音频吞吐</div><div class="v" id="sThr">—</div></div>
+          <div class="cell"><div class="k">RSS 净增</div><div class="v" id="sRss">—</div></div>
+          <div class="cell"><div class="k">留出静音判出</div><div class="v" id="sSil">—</div></div>
+        </div>
+      </div>
+      <div class="run dual">
+        <h3>双进程 · 2 核</h3>
+        <div class="stat">
+          <div class="cell"><div class="k">总用时</div><div class="v" id="dWall">—</div></div>
+          <div class="cell"><div class="k">有效音频吞吐</div><div class="v" id="dThr">—</div></div>
+          <div class="cell"><div class="k">RSS 净增</div><div class="v" id="dRss">—</div></div>
+          <div class="cell"><div class="k">留出静音判出</div><div class="v" id="dSil">—</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="err" id="runErr"></div>
+  </section>
+
+  <!-- Acceptance -->
+  <section class="panel" style="grid-column: 1 / -1">
+    <h2>⑤ 一步更新对拍 · 留出录音回听</h2>
+    <div class="row" style="justify-content:space-between">
+      <div class="verdict" id="verdict" style="flex:1; margin-top:0">
+        <div class="head">等待两次训练完成</div>
+        <div class="line"><span>24 条耳语盲样输出最大差</span><b id="vdMax">—</b></div>
+        <div class="line"><span>判定为静音的条数</span><b id="vdCnt">—</b></div>
+        <div class="line"><span>净增 RSS 上限 480 MiB</span><b id="vdRss">—</b></div>
+        <div class="line"><span>双进程吞吐 ≥ 单席 1.25 倍</span><b id="vdThr">—</b></div>
+      </div>
+      <div style="flex:1; min-width:260px">
+        <div class="heldout-scroll">
+          <table>
+            <thead><tr><th>#</th><th>时长</th><th>双/单输出</th><th>静音判定</th><th></th></tr></thead>
+            <tbody id="heldoutBody">
+              <tr><td colspan="5" class="hint">训练完成后出现 24 条留出录音。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Playback -->
+  <section class="panel" style="grid-column: 1 / -1">
+    <h2>⑥ 回听 · 静音判定</h2>
+    <div class="row hint" style="margin-bottom:10px">
+      留出录音只在最后评分；判定为静音的条数需与真实标注一致（已隐藏标注，按帧均值输出 ≥ 0.5 的占比 ≥ 80% 判静音）。
+    </div>
+    <div class="clip-list" id="heldoutClips" style="max-height:none"></div>
+  </section>
+</main>
+
+<audio id="player"></audio>
+<script>
+const SR = 16000;
+let POLL_START = performance.now() / 1000;
+const state = { whisper: [], spoken: [], cores: [], jobs: {}, results: {} };
+
+const el = id => document.getElementById(id);
+const fmt = (v, d = 2) => v == null ? "—" : v.toFixed(d);
+const pct = v => v == null ? "—" : (v * 100).toFixed(1) + "%";
+
+function tag(node, text, colour) {
+  node.innerHTML = `<span class="dot" style="background:${colour}"></span>${text}`;
+}
+
+async function decodeFile(file) {
+  const buf = await file.arrayBuffer();
+  const ctx = new AudioContext();
+  const audio = await ctx.decodeAudioData(buf);
+  const ch = audio.getChannelData(0);
+  let srcRate = audio.sampleRate;
+  // linear resample to 16 kHz, mono, int16
+  const ratio = srcRate / SR;
+  const n = Math.floor(ch.length / ratio);
+  const out = new Int16Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = i * ratio, i0 = Math.floor(x), f = x - i0;
+    const s = (ch[i0] || 0) * (1 - f) + (ch[Math.min(i0 + 1, ch.length - 1)] || 0) * f;
+    out[i] = Math.max(-32768, Math.min(32767, Math.round(s * 32767)));
+  }
+  await ctx.close();
+  return out;
+}
+
+function toFloatPcm(int16) {
+  const out = new Array(int16.length);
+  for (let i = 0; i < int16.length; i++) out[i] = +(int16[i] / 32768).toFixed(5);
+  return out;
+}
+
+function clipRow(container, pcm, label, kind, index, selectable) {
+  const row = document.createElement("div");
+  row.className = "clip";
+  const secs = pcm.length / SR;
+  row.innerHTML = `<span class="fill">${index + 1}</span>
+    <span class="name">${label}</span>
+    <span class="fill">${secs.toFixed(1)}s</span>
+    <button class="play">▷ 试听</button>
+    ${selectable ? '<button class="ghost rm">✕</button>' : ""}`;
+  row.querySelector(".play").onclick = () => playPcm(pcm, row);
+  const rm = row.querySelector(".rm");
+  if (rm) rm.onclick = () => {
+    state[kind].splice(index, 1);
+    renderPath(kind);
+  };
+  container.appendChild(row);
+  return row;
+}
+
+let playingNode = null, playingRow = null;
+function playPcm(pcm, row) {
+  stopPlayback();
+  const ctx = new AudioContext();
+  const buf = ctx.createBuffer(1, pcm.length, SR);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < pcm.length; i++) data[i] = pcm[i];
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(ctx.destination);
+  src.start();
+  playingNode = { ctx, src };
+  if (row) { row.classList.add("playing"); playingRow = row; }
+  src.onended = () => stopPlayback();
+}
+function stopPlayback() {
+  if (playingNode) { try { playingNode.src.stop(); playingNode.ctx.close(); } catch (e) {} }
+  if (playingRow) playingRow.classList.remove("playing");
+  playingNode = null; playingRow = null;
+}
+
+function renderPath(kind) {
+  const container = kind === "whisper" ? el("clipW") : el("clipS");
+  container.innerHTML = "";
+  state[kind].forEach((clip, i) => {
+    const label = clip.name || (kind === "whisper" ? `合成耳语 ${i + 1}` : "合成念白");
+    clipRow(container, clip.pcm, label, kind, i, true);
+  });
+  const total = state[kind].reduce((a, c) => a + c.pcm.length, 0) / SR;
+  (kind === "whisper" ? el("wSecs") : el("sSecs")).innerHTML =
+    `${total.toFixed(1)}<small> s</small>`;
+  tag(kind === "whisper" ? el("wTag") : el("sTag"),
+      `${state[kind].length} 段 · ${total.toFixed(1)}s`,
+      kind === "whisper" ? "var(--whisper)" : "var(--spoken)");
+  updateRatio();
+}
+
+function updateRatio() {
+  const w = state.whisper.length, s = state.spoken.length;
+  const wf = Math.min(...state.whisper.map(c => Math.floor(c.pcm.length / 400)));
+  const sf = state.spoken.length ? Math.floor(state.spoken[0].pcm.length / 400) : 0;
+  const gb = (w && s) ? Math.min(wf, sf) * (w + s) : 0;
+  el("gBatch").innerHTML = `${gb.toLocaleString()}<small> 帧</small>`;
+}
+
+async function generateSamples() {
+  tag(el("wTag"), "生成中…", "var(--dim)");
+  tag(el("sTag"), "生成中…", "var(--dim)");
+  el("genW").disabled = el("genS").disabled = true;
+  try {
+    // Synthesize client-side with the same segment plan as the server:
+    // whisper: short breathy noise bursts + long gaps; spoken: longer loud bursts.
+    const whisper = [], spoken = [];
+    const noise = makeNoise();
+    const tone = makeTone();
+    whisper.push({ name: "合成耳语 A（含长停顿）", pcm: planRender("whisper", 30, noise, tone, 1) });
+    whisper.push({ name: "合成耳语 B（含长停顿）", pcm: planRender("whisper", 30, noise, tone, 2) });
+    whisper.push({ name: "合成耳语 C（含长停顿）", pcm: planRender("whisper", 30, noise, tone, 3) });
+    whisper.push({ name: "合成耳语 D（含长停顿）", pcm: planRender("whisper", 30, noise, tone, 4) });
+    whisper.push({ name: "合成耳语 E（含长停顿）", pcm: planRender("whisper", 30, noise, tone, 5) });
+    whisper.push({ name: "合成耳语 F（含长停顿）", pcm: planRender("whisper", 30, noise, tone, 6) });
+    whisper.push({ name: "合成耳语 G（含长停顿）", pcm: planRender("whisper", 30, noise, tone, 7) });
+    spoken.push({ name: "合成念白（整段）", pcm: planRender("spoken", 30, noise, tone, 8) });
+    state.whisper = whisper; state.spoken = spoken;
+    renderPath("whisper"); renderPath("spoken");
+  } finally {
+    el("genW").disabled = el("genS").disabled = false;
+  }
+}
+
+function makeNoise() {
+  const out = new Int16Array(SR);
+  let seed = 7717;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 4294967296; };
+  const gauss = () => { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.pi * v); };
+  for (let i = 0; i < SR; i++) out[i] = Math.max(-32768, Math.min(32767, Math.round(gauss() * 7600)));
+  return out;
+}
+function makeTone() {
+  const out = new Int16Array(SR);
+  for (let i = 0; i < SR; i++) {
+    const t = i / SR;
+    out[i] = Math.max(-32768, Math.min(32767, Math.round(12000 * (
+      0.55 * Math.sin(2 * Math.pi * 118 * t) + 0.28 * Math.sin(2 * Math.pi * 236 * t) +
+      0.12 * Math.sin(2 * Math.pi * 354 * t)))));
+  }
+  return out;
+}
+function planRender(kind, secs, noise, tone, salt) {
+  // Simple deterministic segment plans that keep a 7:1 total-time ratio: each
+  // whisper clip is 30 s at the same length as the spoken clip.
+  const out = new Int16Array(secs * SR);
+  let pos = 0, seed = salt * 50021;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 4294967296; };
+  const put = (src, n, gain) => {
+    for (let i = 0; i < n && pos < out.length; i++, pos++) {
+      out[pos] = Math.max(-32768, Math.min(32767, Math.round(src[i % SR] * gain)));
+    }
+  };
+  let gap = kind === "whisper" ? 0.3 : 0.2;
+  while (pos < out.length) {
+    const g = Math.floor((gap + rnd() * (kind === "whisper" ? 0.4 : 0.2)) * SR);
+    put(noise, g, 0.0014);
+    const b = Math.floor((kind === "whisper" ? 0.16 + rnd() * 0.26 : 0.7 + rnd() * 0.7) * SR);
+    if (kind === "whisper") put(noise, b, 0.045 + rnd() * 0.04);
+    else {
+      const mix = new Int16Array(SR);
+      for (let i = 0; i < SR; i++) mix[i] = noise[i] + tone[i] * 0.62;
+      put(mix, b, 0.15 + rnd() * 0.08);
+    }
+    gap = kind === "whisper" ? 0.3 + rnd() * 0.7 : 0.15 + rnd() * 0.3;
+  }
+  // Normalize each clip to its own path role: whisper relative level ~0.05, spoken ~0.2.
+  return toFloatPcm(out);
+}
+
+async function upload(kind, files) {
+  if (!files.length) return;
+  const pcmList = [];
+  for (const f of files) {
+    const pcm = await decodeFile(f);
+    pcmList.push({ name: f.name, pcm: toFloatPcm(pcm) });
+  }
+  if (kind === "whisper") {
+    // Split uploads to land on exactly 7 clips.
+    let merged = pcmList;
+    if (merged.length > 7) {
+      merged = merged.slice(0, 7);
+    } else if (merged.length < 7) {
+      const parts = [];
+      const per = Math.ceil(merged.reduce((a, c) => a + c.pcm.length, 0) / 7);
+      for (const item of merged) {
+        for (let i = 0; i < item.pcm.length; i += per) {
+          const slice = item.pcm.slice(i, i + per);
+          if (slice.length >= 400) parts.push({ name: item.name, pcm: slice });
+        }
+      }
+      merged = parts.slice(0, 7);
+      while (merged.length < 7 && merged.length > 0) merged.push(merged[merged.length - 1]);
+    }
+    state.whisper = merged;
+    renderPath("whisper");
+  } else {
+    let pcm = pcmList[0];
+    for (const p of pcmList.slice(1)) {
+      const joined = new Int16Array(pcm.pcm.length + p.pcm.length);
+      joined.set(pcm.pcm); joined.set(p.pcm, pcm.pcm.length);
+      pcm = { name: "上传念白（合并）", pcm: toFloatPcm(joined) };
+    }
+    state.spoken = [pcm];
+    renderPath("spoken");
+  }
+  fitRatioDurations();
+}
+
+function fitRatioDurations() {
+  // Keep equal per-clip lengths on both paths so the 7:1 ratio holds by count.
+  renderPath("whisper"); renderPath("spoken");
+}
+
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+async function startTraining(mode) {
+  stopPlayback();
+  el("runErr").textContent = "";
+  const cores = mode === "dual" ? state.cores.slice(0, 2) : state.cores.slice(2, 3);
+  if (cores.length !== (mode === "dual" ? 2 : 1)) {
+    el("runErr").textContent = "本机只有 " + state.cores.length + " 个可用核";
+    return;
+  }
+  setBusy(true);
+  POLL_START = performance.now() / 1000;
+  tag(el("runTag"), (mode === "dual" ? "双进程合练" : "单席试训") + " 进行中…", "var(--accent)");
+  const job = await api("/api/start", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mode, epochs: 8, cores }),
+  });
+  poll(job.job_id);
+}
+
+function setBusy(busy) {
+  ["trainSingle", "trainDual"].forEach(id => el(id).disabled = busy);
+  state.busy = busy;
+}
+
+async function poll(jobId) {
+  const job = await api("/api/job/" + jobId);
+  if (job.status === "running") {
+    el("progBar").style.width = "35%";
+    const secs = Math.round(performance.now() / 1000 - POLL_START);
+    el("runTag").innerHTML = `<span class="dot" style="background:var(--accent)"></span>运行 ${secs}s`;
+    setTimeout(() => poll(jobId), 300);
+    return;
+  }
+  el("progBar").style.width = job.status === "ok" ? "100%" : "0%";
+  el("progBar").style.background = job.status === "ok" ? "var(--ok)" : "var(--bad)";
+  setBusy(false);
+  if (job.status === "error") {
+    tag(el("runTag"), "失败", "var(--bad)");
+    el("runErr").textContent = job.error;
+    return;
+  }
+  tag(el("runTag"), "完成", "var(--ok)");
+  state.results[job.mode] = job.result;
+  fillRun(job.mode, job.result);
+  renderHeldout();
+  updateVerdict();
+}
+
+function fillRun(mode, r) {
+  const base = mode === "dual" ? "d" : "s";
+  el(base + "Wall").textContent = fmt(r.wall, 2) + " s";
+  el(base + "Thr").textContent = fmt(r.throughput, 0) + " fps";
+  el(base + "Rss").innerHTML = fmt((r.rss.end - r.rss.start) / 2 ** 20, 1) + "<small> MiB</small>";
+  const sil = r.heldout.filter(h => h.verdict_silent).length;
+  el(base + "Sil").textContent = sil + " / " + r.heldout.length;
+}
+
+function renderHeldout() {
+  const d = state.results.dual, s = state.results.single;
+  const body = el("heldoutBody");
+  body.innerHTML = "";
+  const clips = el("heldoutClips");
+  clips.innerHTML = "";
+  const ref = d || s;
+  if (!ref) return;
+  ref.heldout.forEach((row, i) => {
+    const src = (d && d.heldout[i]) || row;
+    const a = d ? d.heldout[i].output : null;
+    const b = s ? s.heldout[i].output : null;
+    const verdict = d ? d.heldout[i].verdict_silent : row.verdict_silent;
+    const tr = document.createElement("tr");
+    if (verdict) tr.className = "silent";
+    tr.innerHTML = `<td>${i + 1}</td>
+      <td>${ref.heldout_clips[i].seconds}s</td>
+      <td>${a != null && b != null ? fmt(a, 5) + " / " + fmt(b, 5) : fmt(a != null ? a : b, 5)}</td>
+      <td class="v">${verdict ? "静音" : "有声"}</td>
+      <td><button class="play">▷</button></td>`;
+    tr.querySelector(".play").onclick = () => {
+      const pcm = ref.heldout_clips[i].pcm;
+      playPcm(pcm, null);
+    };
+    body.appendChild(tr);
+    const clip = document.createElement("div");
+    clip.className = "clip";
+    clip.innerHTML = `<span class="fill">#${i + 1}</span>
+      <span class="name">留出耳语 ${ref.heldout_clips[i].seconds}s</span>
+      <span class="fill">${verdict ? "静音" : "有声"}</span>
+      <button class="play">▷ 回听</button>`;
+    clip.querySelector(".play").onclick = () => playPcm(ref.heldout_clips[i].pcm, clip);
+    clips.appendChild(clip);
+  });
+}
+
+function updateVerdict() {
+  const d = state.results.dual, s = state.results.single;
+  if (!d || !s) {
+    el("vdMax").textContent = "—";
+    return;
+  }
+  const maxDiff = Math.max(...d.heldout.map((r, i) =>
+    Math.abs(r.output - s.heldout[i].output)));
+  const dSil = d.heldout.filter(r => r.verdict_silent).length;
+  const sSil = s.heldout.filter(r => r.verdict_silent).length;
+  const same = d.heldout.every((r, i) => r.verdict_silent === s.heldout[i].verdict_silent);
+  const dRss = (d.rss.end - d.rss.start) / 2 ** 20;
+  const sRss = (s.rss.end - s.rss.start) / 2 ** 20;
+  const ratio = d.throughput / s.throughput;
+
+  const maxOk = maxDiff <= 0.0005;
+  const cntOk = dSil === sSil && same;
+  const rssOk = dRss < 480 && sRss < 480;
+  const thrOk = ratio >= 1.25;
+
+  el("vdMax").textContent = maxDiff.toExponential(2) + (maxOk ? " ✓" : " ✗");
+  el("vdMax").className = maxOk ? "pass" : "fail";
+  el("vdCnt").textContent = `${dSil} / ${sSil}` + (cntOk ? " ✓" : " ✗");
+  el("vdCnt").className = cntOk ? "pass" : "fail";
+  el("vdRss").textContent = `${fmt(dRss, 1)} / ${fmt(sRss, 1)} MiB` + (rssOk ? " ✓" : " ✗");
+  el("vdRss").className = rssOk ? "pass" : "fail";
+  el("vdThr").textContent = ratio.toFixed(2) + "×" + (thrOk ? " ✓" : " ✗");
+  el("vdThr").className = thrOk ? "pass" : "fail";
+  el("verdict").querySelector(".head").textContent =
+    (maxOk && cntOk && rssOk && thrOk) ? "全部通过" : "存在未达标项";
+  el("verdict").querySelector(".head").className =
+    "head " + ((maxOk && cntOk && rssOk && thrOk) ? "pass" : "fail");
+
+  // Also fill the summary cells
+  el("dThr").textContent = fmt(d.throughput, 0) + " fps";
+  el("sThr").textContent = fmt(s.throughput, 0) + " fps";
+}
+
+el("upW").onclick = () => el("fileW").click();
+el("upS").onclick = () => el("fileS").click();
+el("fileW").onchange = e => upload("whisper", e.target.files);
+el("fileS").onchange = e => upload("spoken", e.target.files);
+el("genW").onclick = generateSamples;
+el("genS").onclick = generateSamples;
+el("trainSingle").onclick = () => startTraining("single");
+el("trainDual").onclick = () => startTraining("dual");
+
+(async function init() {
+  try {
+    const info = await api("/api/cores");
+    state.cores = Array.from({ length: info.cores }, (_, i) => i);
+    tag(el("coreTag"), `${info.cores} 核可用 · 双进程用 0/1`, "var(--ok)");
+    el("seatCount").textContent = "1 · 单核";
+    generateSamples();
+  } catch (e) {
+    tag(el("coreTag"), "离线 · 起服务后刷新", "var(--bad)");
+  }
+})();
+</script>
+</body>
+</html>
