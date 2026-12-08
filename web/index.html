@@ -94,6 +94,85 @@
   .badge.on { color: var(--ok); border-color: #2ea04366; }
   .badge.off { color: var(--dim); }
   audio { display: none; }
+
+  /* ---- Mic allocation / claim panel ---- */
+  #micPanel .mc-toolbar { display: flex; align-items: center; gap: 8px;
+    flex-wrap: wrap; margin-bottom: 12px; }
+  #micPanel .mc-stats { display: flex; gap: 8px; flex-wrap: wrap;
+    margin-bottom: 14px; }
+  .mc-chip { font-size: 12px; color: var(--text); background: #0d1117;
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px;
+    font-variant-numeric: tabular-nums; }
+  .mc-chip b { color: var(--accent); font-weight: 600; }
+  .mc-chip.ok b { color: var(--ok); }
+  .mc-chip.warn b { color: var(--warn); }
+  .mc-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
+  @media (max-width: 1080px) { .mc-grid { grid-template-columns: 1fr; } }
+  .mc-card { border: 1px solid var(--line); border-radius: 8px;
+    background: #0d1117; padding: 12px; min-width: 0; }
+  .mc-card h3 { margin: 0 0 10px; font-size: 12px; color: var(--dim);
+    font-weight: 600; letter-spacing: .03em; }
+  .mc-table-wrap { max-height: 430px; overflow: auto; }
+  .mc-table td, .mc-table th { white-space: nowrap; }
+  .mc-table td.wrap { white-space: normal; }
+  .mc-rank { display: inline-flex; width: 22px; height: 22px; border-radius: 50%;
+    align-items: center; justify-content: center; font-size: 12px;
+    background: #21262d; border: 1px solid var(--line); }
+  .mc-rank.top { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  .mc-name { font-weight: 600; }
+  .mc-aid { font-family: ui-monospace, monospace; color: var(--dim);
+    font-size: 11px; margin-left: 4px; }
+  .mc-samename { color: var(--whisper); font-size: 10px; border: 1px solid
+    #a78bfa55; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+  .mc-need { display: flex; align-items: center; gap: 6px; min-width: 110px; }
+  .mc-need .meter { flex: 1; height: 6px; }
+  .mc-need .meter > div { background: var(--bad); }
+  .mc-status { display: inline-block; font-size: 11px; padding: 2px 8px;
+    border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+  .mc-status.ready { color: var(--ok); border-color: #2ea04366; }
+  .mc-status.pending { color: var(--warn); border-color: #d2992266;
+    background: #d2992214; }
+  .mc-status.locked { color: var(--accent); border-color: #58a6ff66; }
+  .mc-status.free { color: var(--dim); }
+  .mc-btn { padding: 4px 10px; font-size: 12px; }
+  .mc-btn.tiny { padding: 2px 8px; font-size: 11px; }
+  .mc-select { background: #21262d; color: var(--text); border: 1px solid
+    var(--line); border-radius: 6px; padding: 7px 10px; font: inherit;
+    max-width: 100%; }
+  .mc-audio-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin: 8px 0; }
+  .mc-dict { display: flex; flex-direction: column; gap: 4px;
+    max-height: 210px; overflow: auto; margin-top: 8px; }
+  .mc-dict-item { display: flex; align-items: center; gap: 8px; font-size: 12px;
+    padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--panel); }
+  .mc-dict-item .did { font-family: ui-monospace, monospace; color: var(--dim);
+    width: 34px; }
+  .mc-dict-item .dtxt { flex: 1; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; }
+  .mc-dict-item .miss { color: var(--bad); font-variant-numeric: tabular-nums; }
+  .mc-dict-item.zero .miss { color: var(--ok); }
+  .mc-mic-option { display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    border: 1px solid var(--line); border-radius: 8px; margin-top: 6px;
+    background: var(--panel); cursor: pointer; font-size: 13px; }
+  .mc-mic-option:hover { border-color: var(--accent); }
+  .mc-mic-option input { accent-color: #1f6feb; }
+  .mc-mine { border-color: #58a6ff66; background: #58a6ff10; }
+  .mc-pending-list { display: flex; flex-direction: column; gap: 6px;
+    margin-top: 10px; }
+  .mc-pending-row { display: flex; align-items: center; gap: 8px; font-size: 12px;
+    padding: 6px 10px; border: 1px solid #d2992255; border-radius: 8px;
+    background: #d299220d; flex-wrap: wrap; }
+  .mc-register { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .mc-register input { background: #0d1117; border: 1px solid var(--line);
+    border-radius: 6px; color: var(--text); padding: 7px 10px; font: inherit;
+    min-width: 120px; }
+  .mc-err { color: var(--bad); font-size: 12px; white-space: pre-wrap;
+    min-height: 18px; margin-top: 8px; }
+  .mc-okline { color: var(--ok); font-size: 12px; margin-top: 8px; }
+  .mc-events { font-family: ui-monospace, monospace; font-size: 11px;
+    color: var(--dim); max-height: 96px; overflow: auto; margin-top: 10px;
+    border-top: 1px solid var(--line); padding-top: 8px; }
 </style>
 </head>
 <body>
@@ -213,6 +292,57 @@
       留出录音只在最后评分；判定为静音的条数需与真实标注一致（已隐藏标注，按帧均值输出 ≥ 0.5 的占比 ≥ 80% 判静音）。
     </div>
     <div class="clip-list" id="heldoutClips" style="max-height:none"></div>
+  </section>
+
+  <!-- Mic allocation & claim panel -->
+  <section class="panel" id="micPanel" style="grid-column: 1 / -1">
+    <h2>⑦ 话筒分配 · 领用面板 · 同次排练远麦/近麦对听 · 24 份听写漏词 → 六支近讲话筒</h2>
+
+    <div class="mc-toolbar">
+      <button class="primary mc-btn" id="mcRealloc">↻ 用 300 个三秒选段重排配额（4 核）</button>
+      <button class="mc-btn" id="mcRefresh">刷新分配单</button>
+      <button class="ghost mc-btn" id="mcReset">清空全部领用锁</button>
+      <span class="tag" id="mcTag"><span class="dot" style="background:var(--dim)"></span>加载分配单…</span>
+    </div>
+
+    <div class="mc-stats" id="mcStats"></div>
+
+    <div class="mc-grid">
+      <!-- Staff allocation sheet -->
+      <div class="mc-card">
+        <h3>分配单 · 按远麦漏词排序（同名演员以编号分别登记）</h3>
+        <div class="mc-table-wrap">
+          <table class="mc-table">
+            <thead><tr>
+              <th>#</th><th>演员</th><th>远麦漏词</th><th>需求</th>
+              <th>分配近麦</th><th>近麦录音</th><th>领用</th>
+            </tr></thead>
+            <tbody id="mcAllocBody">
+              <tr><td colspan="7" class="hint">等待 /api/mics/board…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="mc-pending-list" id="mcPending"></div>
+        <div class="mc-register">
+          <input id="mcRegName" placeholder="演员姓名（可与他人同名）" maxlength="20">
+          <input id="mcRegRole" placeholder="角色 / 组别" maxlength="30" style="min-width:160px">
+          <button class="mc-btn primary" id="mcRegister">登记演员（生成独立编号）</button>
+        </div>
+        <div class="mc-events" id="mcEvents"></div>
+      </div>
+
+      <!-- Per-person claim page -->
+      <div class="mc-card">
+        <h3>领用页 · 按演员编号查看（已锁给他人的麦不显示）</h3>
+        <div class="row">
+          <label class="hint" for="mcActor" style="white-space:nowrap">以演员身份：</label>
+          <select class="mc-select" id="mcActor" style="flex:1"></select>
+        </div>
+        <div id="mcPage" style="margin-top:12px"></div>
+        <div class="mc-err" id="mcErr"></div>
+        <div class="mc-okline" id="mcOk"></div>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -592,6 +722,338 @@ el("trainDual").onclick = () => startTraining("dual");
     tag(el("coreTag"), "离线 · 起服务后刷新", "var(--bad)");
   }
 })();
+
+/* ---------- ⑦ Mic allocation / claim panel ---------- */
+const mc = { board: null, actorId: null, page: null };
+
+function mcEsc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+async function mcFetch(path, opts) {
+  const res = await fetch(path, opts);
+  let data = {};
+  try { data = await res.json(); } catch (e) { /* non-json */ }
+  return { status: res.status, data };
+}
+
+function mcMsg(text, ok) {
+  el("mcErr").textContent = ok ? "" : (text || "");
+  el("mcOk").textContent = ok ? (text || "") : "";
+}
+
+async function mcPlayUrl(url, row) {
+  stopPlayback();
+  const buf = await (await fetch(url)).arrayBuffer();
+  const i16 = new Int16Array(buf);
+  const f = new Array(i16.length);
+  for (let i = 0; i < i16.length; i++) f[i] = i16[i] / 32768;
+  playPcm(f, row);
+}
+
+function renderMcStats() {
+  const b = mc.board;
+  if (!b) return;
+  const rc = b.segments && b.segments.last_recompute;
+  const chips = [
+    { html: `排练 <b>${mcEsc(b.rehearsal.id)}</b>` },
+    { html: `演员 <b>${b.actors.length}</b> 人` },
+    { html: `同名登记 <b>${b.name_registry.duplicate_groups.length}</b> 组` },
+    { html: `独立听写 <b>${b.constants.dictation_count}</b> 份` },
+    { html: `近讲话筒 <b>${b.constants.mic_count}</b> 支` },
+    { html: `选段 <b>${b.constants.segment_count}×${b.constants.segment_seconds}s</b>` },
+    { html: `已锁 <b>${b.claimed_count}</b>/${b.constants.mic_count}` },
+  ];
+  if (rc) {
+    chips.push({ cls: rc.within_budget ? "ok" : "warn",
+      html: `重排 <b>${rc.wall_secs.toFixed(2)}s</b> / ${b.constants.budget_seconds}s · ${rc.cores_used}核` });
+  } else {
+    chips.push({ html: `300 选段重排 <b>未运行</b>` });
+  }
+  el("mcStats").innerHTML = chips.map(c =>
+    `<span class="mc-chip ${c.cls || ""}">${c.html}</span>`).join("");
+  tag(el("mcTag"), `分配单已加载 · ${b.allocation.length} 支麦已排`, "var(--ok)");
+}
+
+function renderMcAlloc() {
+  const b = mc.board;
+  const body = el("mcAllocBody");
+  const maxMiss = Math.max(1, ...b.actors.map(a => a.missed_words));
+  const claims = b.claims || {};
+  body.innerHTML = b.allocation.map(r => {
+    const same = b.name_registry.duplicate_groups.some(g => g.name === r.name);
+    const lockedMic = claims[r.actor_id];
+    const w = Math.round(r.missed_words / maxMiss * 100);
+    const nearBadge = r.near_status === "missing"
+      ? `<span class="mc-status pending">待补</span>`
+      : `<span class="mc-status ready">近麦已登记</span>`;
+    const lockBadge = lockedMic
+      ? `<span class="mc-status locked">已领 ${mcEsc(lockedMic)}</span>`
+      : `<span class="mc-status free">未领</span>`;
+    return `<tr>
+      <td><span class="mc-rank ${r.rank <= 3 ? "top" : ""}">${r.rank}</span></td>
+      <td class="wrap"><span class="mc-name">${mcEsc(r.name)}</span>${
+        same ? '<span class="mc-samename">同名</span>' : ""
+      }<span class="mc-aid">${r.actor_id}</span>
+        <div class="hint" style="font-size:11px">${mcEsc(r.role)}</div></td>
+      <td><b style="color:var(--bad)">${r.missed_words}</b> 词</td>
+      <td><div class="mc-need"><span class="meter"><div style="width:${w}%"></div></span></div></td>
+      <td><b>${r.mic_id}</b></td>
+      <td>${nearBadge}</td>
+      <td>${lockBadge}<button class="mc-btn tiny" data-view="${r.actor_id}">领用页</button></td>
+    </tr>`;
+  }).join("");
+  body.querySelectorAll("[data-view]").forEach(btn => {
+    btn.onclick = () => {
+      mc.actorId = btn.dataset.view;
+      el("mcActor").value = mc.actorId;
+      loadMcPage();
+      el("mcPage").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
+  });
+
+  const pend = b.actors.filter(a => a.near_status === "missing");
+  el("mcPending").innerHTML = pend.length
+    ? `<h3 style="margin:14px 0 6px">缺近麦录音 · 可见待补</h3>` + pend.map(a =>
+      `<div class="mc-pending-row">
+        <span class="mc-status pending">待补</span>
+        <b>${mcEsc(a.name)}</b><span class="mc-aid">${a.actor_id}</span>
+        <span class="hint">${mcEsc(a.role)}</span>
+        <span style="flex:1"></span>
+        <button class="mc-btn tiny" data-supp="${a.actor_id}">标记近麦已补录</button>
+      </div>`).join("")
+    : `<div class="hint" style="margin-top:10px">所有登记演员的近麦录音均已齐备。</div>`;
+  el("mcPending").querySelectorAll("[data-supp]").forEach(btn => {
+    btn.onclick = () => mcSupplement(btn.dataset.supp);
+  });
+
+  el("mcEvents").innerHTML = (b.events || []).slice().reverse().slice(0, 12)
+    .map(e => `[${new Date(e.at * 1000).toLocaleTimeString()}] ${mcEsc(e.action)} `
+      + `${mcEsc(e.actor_id || "-")} ${mcEsc(e.mic_id || "-")} ${mcEsc(e.result)}`
+      + (e.wall ? ` ${e.wall}s` : "")).join("<br>");
+}
+
+function renderMcActorOptions() {
+  const b = mc.board;
+  const sel = el("mcActor");
+  const prev = mc.actorId || sel.value;
+  sel.innerHTML = b.actors.map(a => {
+    const dup = b.name_registry.duplicate_groups.some(g => g.name === a.name);
+    const extra = (dup ? " · 同名" : "") + (a.near_status === "missing" ? " · 待补" : "");
+    return `<option value="${a.actor_id}">${mcEsc(a.name)}（${a.actor_id} · ${mcEsc(a.role)}${extra}）</option>`;
+  }).join("");
+  if (prev && b.actors.some(a => a.actor_id === prev)) {
+    mc.actorId = prev;
+    sel.value = prev;
+  }
+}
+
+async function loadMcPage() {
+  if (!mc.actorId) return;
+  mcMsg("");
+  const { status, data } = await mcFetch(
+    `/api/mics/claim?actor_id=${encodeURIComponent(mc.actorId)}`);
+  if (status !== 200) {
+    el("mcPage").innerHTML = `<div class="err">${mcEsc(data.error || "领用页加载失败")}</div>`;
+    return;
+  }
+  mc.page = data;
+  renderMcPage();
+}
+
+function renderMcPage() {
+  const p = mc.page;
+  const a = p.actor;
+  const b = mc.board;
+  const dupGroup = b.name_registry.duplicate_groups.find(g => g.name === a.name);
+  const dupNote = dupGroup
+    ? `<div class="hint" style="margin-top:6px">同名演员分别登记：${mcEsc(a.name)} 为 ${a.actor_id}，`
+      + `另有 ${dupGroup.actor_ids.filter(id => id !== a.actor_id).join("、")}（独立编号、独立听写成绩）。</div>`
+    : "";
+  const nearBadge = a.near_status === "missing"
+    ? `<span class="mc-status pending">待补 · 缺近麦录音</span>
+       <button class="mc-btn tiny" id="mcSuppHere">补录近麦</button>`
+    : `<span class="mc-status ready">近麦录音已登记</span>`;
+
+  const dicItems = b.dictations.map((d, i) => {
+    const n = (a.missed_by_dict && a.missed_by_dict[i]) || 0;
+    const terms = (a.missed_terms && a.missed_terms[d.dict_id]) || [];
+    return `<div class="mc-dict-item ${n === 0 ? "zero" : ""}"
+        title="${mcEsc(d.text)}｜远麦漏词：${mcEsc(terms.join("、") || "无")}">
+      <span class="did">${d.dict_id}</span>
+      <span class="dtxt">${mcEsc(d.text)}</span>
+      <span class="miss">漏 ${n} 词</span>
+      <button class="mc-btn tiny" data-dic="${d.dict_id}">▷</button>
+    </div>`;
+  }).join("");
+
+  let claimHtml;
+  if (p.my_claim) {
+    claimHtml = `<div class="mc-mic-option mc-mine">
+        <input type="radio" checked disabled>
+        <span>已锁定给 <b>${a.actor_id}</b>：<b>${p.my_claim.mic_id}</b> ${mcEsc(p.my_claim.label)}
+          <span class="mc-status locked">别人的领用页不再显示此麦</span></span>
+      </div>
+      <button class="mc-btn" id="mcRelease" style="margin-top:10px">退领 / 释放这支麦</button>`;
+  } else if (p.available_mics.length) {
+    const preferred = p.allocation_row &&
+      p.available_mics.some(m => m.mic_id === p.allocation_row.mic_id)
+      ? p.allocation_row.mic_id : p.available_mics[0].mic_id;
+    claimHtml = p.available_mics.map(m =>
+      `<label class="mc-mic-option">
+        <input type="radio" name="mcMic" value="${m.mic_id}" ${m.mic_id === preferred ? "checked" : ""}>
+        <span><b>${m.mic_id}</b> ${mcEsc(m.label)}</span>
+        ${p.allocation_row && p.allocation_row.mic_id === m.mic_id
+          ? '<span class="mc-status free">分配单建议</span>' : ""}
+      </label>`).join("")
+      + `<button class="primary mc-btn" id="mcClaim" style="margin-top:10px">领取选中话筒（锁到 ${a.actor_id}）</button>`;
+  } else {
+    claimHtml = `<div class="mc-status pending" style="display:inline-block;padding:6px 12px">六支近麦均已锁定，暂无可用话筒</div>`;
+  }
+
+  el("mcPage").innerHTML = `
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <span class="mc-name" style="font-size:16px">${mcEsc(a.name)}</span>
+        <span class="mc-aid" style="font-size:13px">${a.actor_id}</span>
+        <span class="hint" style="margin-left:8px">${mcEsc(a.role)}</span>
+      </div>
+      ${nearBadge}
+    </div>
+    ${dupNote}
+    <div class="stat" style="margin-top:12px;grid-template-columns:repeat(3,1fr)">
+      <div class="cell"><div class="k">24 份听写远麦漏词</div><div class="v" style="color:var(--bad)">${a.missed_words}<small> 词</small></div></div>
+      <div class="cell"><div class="k">漏词率</div><div class="v">${(a.miss_rate * 100).toFixed(1)}<small> %</small></div></div>
+      <div class="cell"><div class="k">分配单名次</div><div class="v">${p.allocation_row ? "#" + p.allocation_row.rank : "未入前六"}</div></div>
+    </div>
+    <div class="mc-audio-row">
+      <button class="mc-btn" data-track="far">▷ 对听远麦（耳语/弱声）</button>
+      <button class="mc-btn" data-track="near" ${a.near_status === "missing" ? "disabled" : ""}>▷ 对听近麦（高声）</button>
+      <span class="hint">同次排练 ${mcEsc(b.rehearsal.id)}</span>
+    </div>
+    <details open>
+      <summary class="hint" style="cursor:pointer;margin:6px 0">24 份独立听写 · 远麦漏词明细（点 ▷ 回听听写样段）</summary>
+      <div class="mc-dict">${dicItems}</div>
+    </details>
+    <h3 style="margin:14px 0 4px">可领话筒（已锁给他人的麦已过滤）</h3>
+    ${claimHtml}
+    <div class="hint" style="margin-top:10px">${mcEsc(p.message)}</div>`;
+
+  el("mcPage").querySelectorAll("[data-track]").forEach(btn => {
+    btn.onclick = () => mcPlayUrl(
+      `/api/mics/audio/${encodeURIComponent(a.actor_id)}/${btn.dataset.track}`, btn);
+  });
+  el("mcPage").querySelectorAll("[data-dic]").forEach(btn => {
+    btn.onclick = () => mcPlayUrl(
+      `/api/mics/dictation-audio/${btn.dataset.dic}`, btn);
+  });
+  const claimBtn = el("mcClaim");
+  if (claimBtn) claimBtn.onclick = mcClaim;
+  const releaseBtn = el("mcRelease");
+  if (releaseBtn) releaseBtn.onclick = mcRelease;
+  const suppHere = el("mcSuppHere");
+  if (suppHere) suppHere.onclick = () => mcSupplement(a.actor_id);
+}
+
+async function loadMicBoard() {
+  const { status, data } = await mcFetch("/api/mics/board");
+  if (status !== 200) {
+    tag(el("mcTag"), "分配单加载失败", "var(--bad)");
+    return;
+  }
+  mc.board = data;
+  if (!mc.actorId || !data.actors.some(a => a.actor_id === mc.actorId)) {
+    mc.actorId = (data.allocation[0] && data.allocation[0].actor_id)
+      || data.actors[0].actor_id;
+  }
+  renderMcStats();
+  renderMcAlloc();
+  renderMcActorOptions();
+  await loadMcPage();
+}
+
+async function mcClaim() {
+  const checked = document.querySelector('input[name="mcMic"]:checked');
+  if (!checked) { mcMsg("请选择一支话筒", false); return; }
+  mcMsg("");
+  const { status, data } = await mcFetch("/api/mics/claim", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ actor_id: mc.actorId, mic_id: checked.value })});
+  if (status !== 200) { mcMsg(data.error || "领取失败", false); return; }
+  mcMsg(`已锁定 ${checked.value} 给 ${mc.actorId}；该麦不会再出现在其他演员的领用页`, true);
+  await loadMicBoard();
+}
+
+async function mcRelease() {
+  const { status, data } = await mcFetch("/api/mics/release", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ actor_id: mc.actorId })});
+  if (status !== 200) { mcMsg(data.error || "退领失败", false); return; }
+  mcMsg(`${mc.actorId} 已退领，话筒恢复可领`, true);
+  await loadMicBoard();
+}
+
+async function mcReset() {
+  await mcFetch("/api/mics/reset", { method: "POST" });
+  mcMsg("已清空全部领用锁，六支麦恢复可领", true);
+  await loadMicBoard();
+}
+
+async function mcRegister() {
+  const name = el("mcRegName").value.trim();
+  const role = el("mcRegRole").value.trim();
+  if (!name) { mcMsg("请输入演员姓名（同名也可，将分配独立编号）", false); return; }
+  const { status, data } = await mcFetch("/api/mics/register", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, role: role || "新登记演员" })});
+  if (status !== 201) { mcMsg(data.error || "登记失败", false); return; }
+  el("mcRegName").value = "";
+  el("mcRegRole").value = "";
+  mc.actorId = data.actor.actor_id;
+  mcMsg(`已分别登记：${data.actor.name} → ${data.actor.actor_id}（同名演员独立建档）`, true);
+  await loadMicBoard();
+}
+
+async function mcSupplement(aid) {
+  const { status, data } = await mcFetch("/api/mics/supplement", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ actor_id: aid })});
+  if (status !== 200) { mcMsg(data.error || "补录操作失败", false); return; }
+  mcMsg(`${aid} 近麦录音已补录，「待补」状态解除`, true);
+  await loadMicBoard();
+}
+
+el("mcActor").onchange = e => { mc.actorId = e.target.value; loadMcPage(); };
+el("mcRealloc").onclick = mcRealloc;
+el("mcRefresh").onclick = () => loadMicBoard();
+el("mcReset").onclick = mcReset;
+el("mcRegister").onclick = mcRegister;
+
+async function mcRealloc() {
+  const btn = el("mcRealloc");
+  btn.disabled = true;
+  tag(el("mcTag"), "300 个三秒选段 · 4 核重排中…", "var(--accent)");
+  mcMsg("");
+  const t0 = performance.now();
+  const { status, data } = await mcFetch("/api/mics/reallocate", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ count: 300, seconds: 3, cores: 4 })});
+  const dt = (performance.now() - t0) / 1000;
+  btn.disabled = false;
+  if (status !== 200) {
+    tag(el("mcTag"), "重排失败", "var(--bad)");
+    mcMsg(data.error || "重排失败", false);
+    return;
+  }
+  const rc = data.recompute;
+  mcMsg(`重排完成：服务端计算 ${rc.wall_secs}s（页面往返 ${dt.toFixed(2)}s，${rc.mode}，`
+    + `${rc.cores_used} 核）；5s 预算 ${rc.within_budget ? "达标" : "超时"}`,
+    rc.within_budget);
+  await loadMicBoard();
+}
+
+loadMicBoard();
 </script>
 </body>
 </html>

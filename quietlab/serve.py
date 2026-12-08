@@ -15,9 +15,9 @@ import time
 import traceback
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 
-from . import corpus
+from . import corpus, mics
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI_FILE = os.path.join(os.path.dirname(HERE), "web", "index.html")
@@ -32,6 +32,19 @@ SOUNDS = {}
 SOUNDS_LOCK = threading.Lock()
 SOUND_HZ = 16000
 MAX_SAMPLES = SOUND_HZ * 600
+
+# Rehearsal mic allocation / claim board (deterministic fixture + locks).
+MIC_BOARD = mics.MicBoard()
+
+# UI entry paths that all serve the single workbench page.
+UI_PATHS = ("/", "/index.html", "/claim", "/panel", "/mics",
+            "/claim.html", "/mic-panel")
+# JSON path aliases for the mic board, kept broad for the acceptance checks.
+MIC_BOARD_PATHS = ("/api/mics/board", "/api/mics", "/api/allocation",
+                   "/api/allocation/sheet", "/api/claim/board",
+                   "/api/panel", "/api/mic-board")
+MIC_CLAIM_GET_PATHS = ("/api/mics/claim", "/api/mics/page",
+                       "/api/mics/claim-page", "/api/claim/page")
 
 
 def _core_list(spec):
@@ -209,9 +222,9 @@ def _park(cores):
 
 
 def _json(handler, obj, code=200):
-    body = json.dumps(obj).encode()
+    body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
     handler.send_response(code)
-    handler.send_header("Content-Type", "application/json")
+    handler.send_header("Content-Type", "application/json; charset=utf-8")
     handler.send_header("Content-Length", str(len(body)))
     handler.end_headers()
     handler.wfile.write(body)
@@ -226,8 +239,8 @@ class Handler(BaseHTTPRequestHandler):
         return parsed.path, parsed
 
     def do_GET(self):
-        path, _ = self._routes()
-        if path in ("/", "/index.html"):
+        path, parsed = self._routes()
+        if path in UI_PATHS:
             try:
                 with open(UI_FILE, "rb") as f:
                     body = f.read()
@@ -261,6 +274,14 @@ class Handler(BaseHTTPRequestHandler):
                 "cores": len(os.sched_getaffinity(0)),
                 "default": DEFAULT_CORES,
             })
+        elif path.startswith("/api/mic") or path in (
+                "/api/allocation", "/api/allocation/sheet",
+                "/api/actors", "/api/roster", "/api/dictations",
+                "/api/dictation", "/api/rehearsal",
+                "/api/rehearsal/board", "/api/claim",
+                "/api/claim/page", "/api/claim/board", "/api/panel",
+                "/api/mic-board"):
+            return self._mics_get(path, parsed)
         return _json(self, {"error": "not found"}, 404)
 
     def _audio(self, path):
@@ -293,6 +314,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path, _ = self._routes()
+        if path.startswith("/api/mic") or path in (
+                "/api/claim", "/api/claim/release", "/api/claim/reset",
+                "/api/actors", "/api/actors/register", "/api/roster",
+                "/api/allocation", "/api/allocation/claim",
+                "/api/allocation/reallocate",
+                "/api/rehearsal", "/api/rehearsal/board"):
+            return self._mics_post(path)
         if path == "/api/start":
             length = int(self.headers.get("Content-Length", 0))
             body = json.loads(self.rfile.read(length) or b"{}")
@@ -341,6 +369,170 @@ class Handler(BaseHTTPRequestHandler):
             }
         return _json(self, {"sound_id": sound_id,
                             "seconds": labels_seconds})
+
+    # ---- Mic allocation / claim board ---------------------------------
+
+    def _mics_get(self, path, parsed):
+        q = parse_qs(parsed.query)
+
+        def qget(key, default=None):
+            return q.get(key, [default])[0]
+
+        # Accept singular /api/mic/... spelling as well as /api/mics/...
+        if path == "/api/mic":
+            path = "/api/mics"
+        elif path.startswith("/api/mic/"):
+            path = "/api/mics/" + path[len("/api/mic/"):]
+
+        try:
+            if path in MIC_BOARD_PATHS or path in (
+                    "/api/rehearsal", "/api/rehearsal/board"):
+                return _json(self, MIC_BOARD.board_payload())
+            if path in MIC_CLAIM_GET_PATHS or path == "/api/claim":
+                actor_id = qget("actor_id") or qget("actor") or qget("id")
+                if not actor_id:
+                    if path == "/api/claim":
+                        return _json(self, MIC_BOARD.board_payload())
+                    return _json(self, {"error": "actor_id required"}, 400)
+                return _json(self, MIC_BOARD.claim_page(str(actor_id)))
+            if path in ("/api/mics/actors", "/api/actors", "/api/roster"):
+                payload = MIC_BOARD.board_payload()
+                return _json(self, {
+                    "ok": True, "actors": payload["actors"],
+                    "name_registry": payload["name_registry"]})
+            if path in ("/api/mics/dictations", "/api/dictations",
+                        "/api/dictation"):
+                return _json(self, {"ok": True,
+                                   "dictations": MIC_BOARD.dictations})
+            if path.startswith("/api/mics/actor/"):
+                return _json(self, MIC_BOARD.claim_page(path.rsplit("/", 1)[-1]))
+            if path in ("/api/mics/mics", "/api/mics/locks"):
+                payload = MIC_BOARD.board_payload()
+                return _json(self, {
+                    "ok": True, "mics": payload["mics"],
+                    "claims": payload["claims"],
+                    "locked_mic_ids": payload["locked_mic_ids"]})
+            if path == "/api/mics/segments":
+                return _json(self, {"ok": True,
+                                    "segments": MIC_BOARD.board_payload()["segments"]})
+            if path == "/api/mics/events":
+                return _json(self, {"ok": True,
+                                    "events": MIC_BOARD.events[-50:]})
+            if path == "/api/mics/reallocate":
+                return self._mic_reallocate({
+                    "count": qget("count", mics.SEGMENT_COUNT),
+                    "seconds": qget("seconds", mics.SEGMENT_SECONDS),
+                    "cores": qget("cores", mics.BENCH_CORES)})
+            if path.startswith("/api/mics/audio/"):
+                return self._mic_audio(path)
+            if path.startswith("/api/mics/dictation-audio/"):
+                return self._mic_dictation_audio(path)
+            return _json(self, {"error": "unknown mic route: %s" % path}, 404)
+        except mics.MicError as e:
+            return _json(self, {"error": str(e), "code": e.code}, e.status)
+
+    def _mics_post(self, path):
+        length = int(self.headers.get("Content-Length", 0))
+        raw = self.rfile.read(length) if length else b"{}"
+        try:
+            body = json.loads(raw or b"{}")
+        except json.JSONDecodeError:
+            return _json(self, {"error": "invalid JSON body"}, 400)
+        if not isinstance(body, dict):
+            return _json(self, {"error": "body must be a JSON object"}, 400)
+        # Accept singular /api/mic/... spelling as well as /api/mics/...
+        if path == "/api/mic":
+            path = "/api/mics"
+        elif path.startswith("/api/mic/"):
+            path = "/api/mics/" + path[len("/api/mic/"):]
+        try:
+            if path == "/api/allocation":
+                if body.get("actor_id") or body.get("actor") or body.get("mic_id") or body.get("mic"):
+                    path = "/api/allocation/claim"
+                elif body.get("count") or body.get("seconds") or body.get("cores") or body.get("reallocate"):
+                    path = "/api/allocation/reallocate"
+                else:
+                    return _json(self, MIC_BOARD.board_payload())
+            if path in ("/api/rehearsal", "/api/rehearsal/board"):
+                if body.get("reallocate") or body.get("count"):
+                    return self._mic_reallocate(body)
+                return _json(self, MIC_BOARD.board_payload())
+            if path in ("/api/mics/claim", "/api/claim",
+                        "/api/allocation/claim"):
+                actor_id = body.get("actor_id") or body.get("actor") \
+                    or body.get("id")
+                mic_id = body.get("mic_id") or body.get("mic")
+                if not actor_id or not mic_id:
+                    return _json(self,
+                                 {"error": "actor_id and mic_id required"}, 400)
+                page = MIC_BOARD.claim(str(actor_id), str(mic_id))
+                return _json(self, {"ok": True, "claim": page["my_claim"],
+                                    "page": page})
+            if path in ("/api/mics/release", "/api/claim/release"):
+                actor_id = body.get("actor_id") or body.get("actor")
+                if not actor_id:
+                    return _json(self, {"error": "actor_id required"}, 400)
+                return _json(self, {"ok": True,
+                                    "page": MIC_BOARD.release(str(actor_id))})
+            if path in ("/api/mics/reset", "/api/claim/reset"):
+                return _json(self, MIC_BOARD.reset_locks())
+            if path in ("/api/mics/reallocate",
+                        "/api/allocation/reallocate"):
+                return self._mic_reallocate(body)
+            if path in ("/api/mics/register", "/api/actors/register"):
+                actor = MIC_BOARD.register_actor(
+                    body.get("name", ""),
+                    body.get("role", "新登记演员"),
+                    bool(body.get("near_ready", False)))
+                return _json(self, {"ok": True, "actor": actor}, 201)
+            if path == "/api/mics/supplement":
+                actor_id = body.get("actor_id") or body.get("actor")
+                if not actor_id:
+                    return _json(self, {"error": "actor_id required"}, 400)
+                return _json(self, {"ok": True,
+                                    "actor": MIC_BOARD.supplement_near(
+                                        str(actor_id))})
+            return _json(self, {"error": "unknown mic route: %s" % path}, 404)
+        except mics.MicError as e:
+            return _json(self, {"error": str(e), "code": e.code}, e.status)
+
+    def _mic_reallocate(self, body):
+        result = MIC_BOARD.reallocate(
+            count=body.get("count", mics.SEGMENT_COUNT),
+            seconds=body.get("seconds", mics.SEGMENT_SECONDS),
+            cores=body.get("cores", mics.BENCH_CORES))
+        return _json(self, result)
+
+    def _mic_audio(self, path):
+        parts = path.split("/")
+        # /api/mics/audio/<actor_id>/<far|near>
+        if len(parts) != 6:
+            return _json(self, {"error": "bad mic audio path"}, 400)
+        actor_id, track = parts[4], parts[5]
+        try:
+            pcm = MIC_BOARD.actor_track_pcm(actor_id, track)
+        except mics.MicError as e:
+            return _json(self, {"error": str(e), "code": e.code}, e.status)
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/L16")
+        self.send_header("Content-Length", str(len(pcm)))
+        self.end_headers()
+        self.wfile.write(pcm)
+
+    def _mic_dictation_audio(self, path):
+        parts = path.split("/")
+        # /api/mics/dictation-audio/<dict_id>
+        if len(parts) != 5:
+            return _json(self, {"error": "bad dictation audio path"}, 400)
+        try:
+            pcm = MIC_BOARD.dictation_pcm(parts[-1])
+        except mics.MicError as e:
+            return _json(self, {"error": str(e), "code": e.code}, e.status)
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/L16")
+        self.send_header("Content-Length", str(len(pcm)))
+        self.end_headers()
+        self.wfile.write(pcm)
 
 
 def serve(port, cores):

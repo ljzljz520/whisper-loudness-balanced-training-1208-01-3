@@ -45,6 +45,7 @@ def _templates():
 
 def _slice(tmpl, nsamples, rng):
     """Up to one template period, started at a random offset, looping if short."""
+    nsamples = int(nsamples)
     if len(tmpl) // 2 >= nsamples:
         off = (rng.randrange(SR) % (SR - nsamples + 1)) * 2
         return tmpl[off:off + nsamples * 2]
